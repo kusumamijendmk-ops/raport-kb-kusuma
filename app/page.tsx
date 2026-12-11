@@ -2578,16 +2578,24 @@ Tuliskan ulasan dalam bahasa Indonesia yang hangat, bersahabat, profesional, pos
 
   if (!currentUser) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 p-4">
-        <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden p-8 space-y-6 animate-fade-in">
+      <div className="relative flex items-center justify-end min-h-screen w-full overflow-hidden bg-slate-900 p-4 md:p-10">
+        <img
+          src="/images/paud_gate_kusuma_bg_1797007470035.jpg"
+          alt="Gerbang PAUD KUSUMA"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/20 via-slate-900/35 to-slate-950/65 backdrop-blur-[1px] pointer-events-none" />
+
+        <div className="relative z-10 w-full max-w-md mr-0 md:mr-12 lg:mr-20 bg-white/94 backdrop-blur-md rounded-2xl border border-white/80 shadow-2xl overflow-hidden p-8 space-y-6 animate-fade-in">
           {state.dataSekolah?.logoLogin && (
             <div className="flex justify-center -mb-2">
-              <img src={state.dataSekolah.logoLogin} alt="Logo Login" className="max-h-20 max-w-[200px] object-contain" />
+              <img src={state.dataSekolah.logoLogin} alt="Logo Login" referrerPolicy="no-referrer" className="max-h-20 max-w-[200px] object-contain" />
             </div>
           )}
           <div className="text-center space-y-2">
             <h1 className="text-2xl font-bold text-slate-800 font-display">Aplikasi Raport PAUD</h1>
-            <p className="text-sm text-neutral-500">Pendidikan Anak Usia Dini - Kurikulum Merdeka</p>
+            <p className="text-sm text-neutral-600 font-medium">Pendidikan Anak Usia Dini - Kurikulum Merdeka</p>
           </div>
 
           {loginError && (
@@ -2599,27 +2607,27 @@ Tuliskan ulasan dalam bahasa Indonesia yang hangat, bersahabat, profesional, pos
 
           <form onSubmit={handleUsernameLogin} className="space-y-4">
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-600 uppercase">Nama Pengguna (Username)</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase">Nama Pengguna (Username)</label>
               <input
                 type="text"
                 required
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
                 placeholder="Contoh: admin atau nama_guru"
-                className="w-full text-sm p-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50"
+                className="w-full text-sm p-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/90"
                 disabled={loginLoading}
               />
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-600 uppercase">Kata Sandi (Password)</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase">Kata Sandi (Password)</label>
               <input
                 type="password"
                 required
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
                 placeholder="Masukkan kata sandi Anda"
-                className="w-full text-sm p-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50"
+                className="w-full text-sm p-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/90"
                 disabled={loginLoading}
               />
             </div>
@@ -2627,7 +2635,7 @@ Tuliskan ulasan dalam bahasa Indonesia yang hangat, bersahabat, profesional, pos
             <button
               type="submit"
               disabled={loginLoading}
-              className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow transition-all cursor-pointer"
+              className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/25 transition-all cursor-pointer"
             >
               {loginLoading ? (
                 <>
