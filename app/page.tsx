@@ -2580,8 +2580,8 @@ Tuliskan ulasan dalam bahasa Indonesia yang hangat, bersahabat, profesional, pos
     return (
       <div className="relative flex items-center justify-end min-h-screen w-full overflow-hidden bg-slate-900 p-4 md:p-10">
         <img
-          src="/images/paud_gate_kusuma_bg_1797007470035.jpg"
-          alt="Gerbang PAUD KUSUMA"
+          src="/images/paud_gate_kusuma_mijen_bg_1797008395795.jpg"
+          alt="Gerbang PAUD KUSUMA MIJEN DEMAK"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
         />
