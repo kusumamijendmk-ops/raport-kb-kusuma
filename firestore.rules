@@ -1,0 +1,223 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- AUTH & IDENTITY HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userProfileData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == "kusumamijen.dmk@gmail.com" ||
+        request.auth.token.email == "admin@paud.local" ||
+        (hasUserProfile() && userProfileData().role == "admin")
+      );
+    }
+
+    function isGuru() {
+      return isSignedIn() && (
+        isAdmin() ||
+        (hasUserProfile() && userProfileData().role == "guru")
+      );
+    }
+
+    function isValidDocId(id) {
+      return id is string && id.size() > 0 && id.size() <= 256;
+    }
+
+    // --- CLASS OWNERSHIP HELPERS ---
+    function hasExplicitClassLink(kData) {
+      return (("waliKelasUid" in kData) && kData.waliKelasUid is string && kData.waliKelasUid != "") ||
+             (("waliKelasUsername" in kData) && kData.waliKelasUsername is string && kData.waliKelasUsername != "") ||
+             (("waliKelasEmail" in kData) && kData.waliKelasEmail is string && kData.waliKelasEmail != "");
+    }
+
+    function hasExplicitUserLink(uData) {
+      return (("assignedKelasId" in uData) && uData.assignedKelasId is string && uData.assignedKelasId != "") ||
+             (("assignedNamaKelas" in uData) && uData.assignedNamaKelas is string && uData.assignedNamaKelas != "");
+    }
+
+    function canAccessKelasDoc(kelasId, kData) {
+      let uData = userProfileData();
+      return (
+        (("waliKelasUid" in kData) && kData.waliKelasUid == request.auth.uid) ||
+        (("waliKelasEmail" in kData) && kData.waliKelasEmail != "" && kData.waliKelasEmail == request.auth.token.email) ||
+        (("waliKelasUsername" in kData) && kData.waliKelasUsername != "" && ("username" in uData) && kData.waliKelasUsername == uData.username) ||
+        (("assignedKelasId" in uData) && uData.assignedKelasId == kelasId) ||
+        (("assignedNamaKelas" in uData) && uData.assignedNamaKelas != "" && ("namaKelas" in kData) && uData.assignedNamaKelas == kData.namaKelas) ||
+        (!hasExplicitClassLink(kData) && !hasExplicitUserLink(uData))
+      );
+    }
+
+    function canGuruAccessKelas(kelasId) {
+      return isAdmin() || (
+        isGuru() &&
+        hasUserProfile() &&
+        kelasId is string &&
+        kelasId.size() > 0 &&
+        kelasId.size() <= 128 &&
+        exists(/databases/$(database)/documents/kelas/$(kelasId)) &&
+        canAccessKelasDoc(kelasId, get(/databases/$(database)/documents/kelas/$(kelasId)).data)
+      );
+    }
+
+    function canGuruAccessSiswa(idSiswa) {
+      return isAdmin() || (
+        isGuru() &&
+        hasUserProfile() &&
+        idSiswa is string &&
+        idSiswa.size() > 0 &&
+        idSiswa.size() <= 128 &&
+        exists(/databases/$(database)/documents/siswa/$(idSiswa)) &&
+        canGuruAccessKelas(get(/databases/$(database)/documents/siswa/$(idSiswa)).data.idKelas)
+      );
+    }
+
+    // --- USERS COLLECTION ---
+    match /users/{userId} {
+      allow get: if (isValidDocId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId))) ||
+                    userId == "admin_anchor" ||
+                    userId.matches("^temp_.*");
+      allow list: if isAdmin() || (isSignedIn() && resource.data.email == request.auth.token.email);
+      allow create: if isValidDocId(userId) && (
+        isAdmin() || (
+          isSignedIn() &&
+          request.auth.uid == userId &&
+          request.resource.data.uid == request.auth.uid &&
+          (
+            (request.resource.data.role == "guru" &&
+             request.resource.data.get("assignedKelasId", "") == "" &&
+             request.resource.data.get("assignedNamaKelas", "") == "") ||
+            (("username" in request.resource.data) &&
+             request.resource.data.username is string &&
+             exists(/databases/$(database)/documents/users/$("temp_" + request.resource.data.username)) &&
+             get(/databases/$(database)/documents/users/$("temp_" + request.resource.data.username)).data.email == request.auth.token.email &&
+             get(/databases/$(database)/documents/users/$("temp_" + request.resource.data.username)).data.role == request.resource.data.role &&
+             request.resource.data.get("assignedKelasId", "") == get(/databases/$(database)/documents/users/$("temp_" + request.resource.data.username)).data.get("assignedKelasId", "") &&
+             request.resource.data.get("assignedNamaKelas", "") == get(/databases/$(database)/documents/users/$("temp_" + request.resource.data.username)).data.get("assignedNamaKelas", ""))
+          )
+        )
+      );
+      allow update: if isValidDocId(userId) && (
+        isAdmin() || (
+          isSignedIn() &&
+          request.auth.uid == userId &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(["role", "assignedKelasId", "assignedNamaKelas", "uid", "email"])
+        )
+      );
+      allow delete: if isValidDocId(userId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.uid == userId) ||
+        (isSignedIn() && userId.matches("^temp_.*") && resource.data.email == request.auth.token.email)
+      );
+    }
+
+    // --- ACADEMIC & SCHOOL DATA ---
+    match /kelas/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isValidDocId(docId) && isAdmin();
+    }
+
+    match /siswa/{docId} {
+      allow read: if isSignedIn();
+      allow create: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessKelas(request.resource.data.idKelas))
+      );
+      allow update: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessKelas(resource.data.idKelas) && canGuruAccessKelas(request.resource.data.idKelas))
+      );
+      allow delete: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessKelas(resource.data.idKelas))
+      );
+    }
+
+    match /tujuanPembelajaran/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isValidDocId(docId) && isAdmin();
+    }
+
+    match /kategoriIntrakurikuler/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isValidDocId(docId) && isAdmin();
+    }
+
+    match /subdimensiKokurikuler/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isValidDocId(docId) && isAdmin();
+    }
+
+    match /nilaiIntrakurikuler/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessSiswa(request.resource.data.idSiswa))
+      );
+      allow delete: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessSiswa(resource.data.idSiswa))
+      );
+    }
+
+    match /nilaiKokurikuler/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessSiswa(request.resource.data.idSiswa))
+      );
+      allow delete: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessSiswa(resource.data.idSiswa))
+      );
+    }
+
+    match /catatanAnak/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessSiswa(request.resource.data.idSiswa))
+      );
+      allow delete: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessSiswa(resource.data.idSiswa))
+      );
+    }
+
+    match /kehadiran/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessSiswa(request.resource.data.idSiswa))
+      );
+      allow delete: if isValidDocId(docId) && (
+        isAdmin() ||
+        (isGuru() && canGuruAccessSiswa(resource.data.idSiswa))
+      );
+    }
+
+    match /labelP5/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isValidDocId(docId) && isAdmin();
+    }
+
+    match /dataSekolah/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isValidDocId(docId) && isAdmin();
+    }
+  }
+}
